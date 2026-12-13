@@ -31,6 +31,19 @@ entries. Reading them showed the plural forms were correct Arabic (the count is 
 tool reports them and does not block. That calibration matters: a guard that fires on clean text
 teaches people to ignore the guard.
 
+### JSON games where `{Title}` is markup, not a placeholder
+
+VCMI keeps one flat JSON per language (`Mods/vcmi/Content/config/translations/<language>.json`)
+where a value looks like `{Bonus name}\nDescription with ${val}`. There `{...}` is a header and
+`${...}` is the placeholder, so run it with `--brace dollar`:
+
+```
+python3 check_placeholders.py english.json arabic.json --brace dollar
+```
+
+Run against the languages VCMI ships, this reports zero placeholder differences for Polish and one
+duplicated `${val}` in a German string, the kind of thing invisible when you read one language alone.
+
 ## 2. check_glossary.py — one term per concept
 
 The glossary is a TSV, one row per concept:

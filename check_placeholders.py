@@ -18,6 +18,8 @@ import argparse, json, re, sys
 # not a format spec, so it is not matched. The space flag is not allowed for the same reason.
 PRINTF = re.compile(r'(?<![0-9A-Za-z%])%(?:(\d+)\$)?[-#+0,(]*\d*(?:\.\d+)?([bBhHsScCdoxXeEfgGaA%])')
 BRACE = re.compile(r'\{([A-Za-z0-9_.]+)\}')
+DOLLAR_BRACE = re.compile(r'\$\{([A-Za-z0-9_.]+)\}')
+BRACE_MODE = 'icu'  # icu: {name} is a placeholder. dollar: only ${name}. none: braces ignored.
 
 
 def placeholders(text):
@@ -29,8 +31,12 @@ def placeholders(text):
         if conv == '%':
             continue  # a literal percent sign, not a value placeholder
         out.append('%' + (idx + '$' if idx else '') + conv.lower())
-    for name in BRACE.findall(text):
-        out.append('{' + name + '}')
+    if BRACE_MODE == 'dollar':
+        for name in DOLLAR_BRACE.findall(text):
+            out.append('${' + name + '}')
+    elif BRACE_MODE == 'icu':
+        for name in BRACE.findall(text):
+            out.append('{' + name + '}')
     return sorted(out)
 
 
@@ -129,9 +135,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('source'); ap.add_argument('target')
     ap.add_argument('--format', choices=['po', 'properties', 'json'])
+    ap.add_argument('--brace', choices=['icu', 'dollar', 'none'], default='icu',
+                    help='icu: {name} counts (default). dollar: only ${name} counts, for formats '
+                         'where {Title} is markup (VCMI). none: ignore braces.')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--report')
     a = ap.parse_args()
+    global BRACE_MODE
+    BRACE_MODE = a.brace
     try:
         src = load(a.source, a.format); tgt = load(a.target, a.format)
     except Exception as e:
