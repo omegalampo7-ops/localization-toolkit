@@ -139,7 +139,7 @@ def main():
 
     missing = [k for k in src if k not in tgt]
     extra = [k for k in tgt if k not in src]
-    mismatch, identical, empty = [], [], []
+    mismatch, identical, empty, plural_notes = [], [], [], []
     for k, sentry in src.items():
         if k not in tgt: continue
         sv = sentry['plural'] or sentry['id']
@@ -153,15 +153,39 @@ def main():
             identical.append(k)
         ps = placeholders(sv)
         bad = [f for f in forms if placeholders(f) != ps]
-        if bad:
+        if not bad:
+            continue
+        # A form may legitimately drop a numeric placeholder when the language writes the count
+        # as a word (Arabic dual: "صديقان متّصلان" for two friends). That is a human call, not a
+        # failure. What is a failure: no form carries the placeholder at all, or a form asks for
+        # an index the source never supplies, which crashes at format time.
+        if len(forms) == 1:
+            # a single-form message has no grammatical excuse: any difference is a defect
+            mismatch.append({'key': k, 'source': ps, 'target': placeholders(forms[0]),
+                             'source_text': sv, 'target_text': forms[0],
+                             'forms_checked': 1, 'forms_bad': 1,
+                             'reason': 'placeholder set differs'})
+            continue
+        carried = any(set(ps) & set(placeholders(f)) for f in forms)
+        src_max = max([int(t.split('$')[0][1:]) for t in ps if '$' in t] or [0])
+        index_over = any(int(t.split('$')[0][1:]) > src_max
+                         for f in forms for t in placeholders(f) if '$' in t)
+        if not carried or index_over:
             mismatch.append({'key': k, 'source': ps, 'target': placeholders(bad[0]),
                              'source_text': sv, 'target_text': bad[0],
-                             'forms_checked': len(forms), 'forms_bad': len(bad)})
+                             'forms_checked': len(forms), 'forms_bad': len(bad),
+                             'reason': 'no form carries the placeholder' if not carried
+                                       else 'a form asks for an index the source does not supply'})
+        else:
+            plural_notes.append({'key': k, 'source': ps, 'forms_bad': len(bad),
+                                 'forms_checked': len(forms), 'example_form': bad[0],
+                                 'source_text': sv})
 
     report = {
         'source_keys': len(src), 'target_keys': len(tgt),
         'missing_in_target': missing, 'extra_in_target': extra,
         'placeholder_mismatch': mismatch, 'empty_translation': empty,
+        'plural_form_review': plural_notes,
         'identical_to_source': identical,
         'clean': not (missing or extra or mismatch or empty),
     }
@@ -176,6 +200,7 @@ def main():
         print('placeholder mismatch: %d' % len(mismatch))
         print('empty translation:    %d' % len(empty))
         print('identical to source:  %d (informational)' % len(identical))
+        print('plural forms to eyeball: %d (a form may write the number as a word)' % len(plural_notes))
         for m in mismatch[:20]:
             print('  %s\n    source %s\n    target %s' % (m['key'], m['source'], m['target']))
         if len(mismatch) > 20:

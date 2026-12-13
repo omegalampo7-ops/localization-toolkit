@@ -20,18 +20,16 @@ python3 check_placeholders.py en.json ar.json --format json
 
 Exit code 1 when anything is missing, extra, mismatched, or left empty.
 
-**A real defect it caught.** SuperTuxKart 1.4 ships an Arabic translation written by volunteers.
-Three plural entries had `%d` in the English and in three of the six Arabic plural forms, but not in
-the other three — so the player reads "لديك طلبات صداقة جديدة!" with no number:
+**Plural forms are reported for review, not as failures.** A language may write the count as a
+word instead of a number: Arabic dual "صديقان متّصلان الآن" (two friends are online) needs no `%d`.
+So for a message with several plural forms the tool asks a human to look, and only fails when no
+form carries the placeholder at all, or when a form asks for an argument index the source never
+supplies — that one crashes at format time.
 
-```
-You have %d new friend request!   ->  Arabic forms 1,2,3 dropped the number
-%d friend is now online.          ->  same
-Found %d wiimote                  ->  same
-```
-
-That is the class of bug no reviewer sees by reading the Arabic alone, because the Arabic reads fine.
-It only shows when the string is compared against its source.
+Running it on SuperTuxKart 1.4's shipped Arabic raised three such plural messages and two empty
+entries. Reading them showed the plural forms were correct Arabic (the count is in the word), so the
+tool reports them and does not block. That calibration matters: a guard that fires on clean text
+teaches people to ignore the guard.
 
 ## 2. check_glossary.py — one term per concept
 
